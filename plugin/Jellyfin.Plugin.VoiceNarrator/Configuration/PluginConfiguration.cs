@@ -19,8 +19,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the ElevenLabs API key.</summary>
     public string ElevenLabsApiKey { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the ElevenLabs voice id.</summary>
+    /// <summary>Gets or sets the narrator: "mood" (a man or a woman depending on the mood), "male" or "female".</summary>
+    public string NarratorVoice { get; set; } = "mood";
+
+    /// <summary>Gets or sets the ElevenLabs man's voice id (default George).</summary>
     public string ElevenLabsVoiceId { get; set; } = "JBFqnCBsd6RMkjVDRZzb";
+
+    /// <summary>Gets or sets the ElevenLabs woman's voice id (default Lily).</summary>
+    public string ElevenLabsFemaleVoiceId { get; set; } = "pFZP5JQG7iQjIQuC4Bku";
 
     /// <summary>Gets or sets the ElevenLabs model.</summary>
     public string ElevenLabsModel { get; set; } = "eleven_v3";
@@ -82,8 +88,26 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the seconds of music before the voice starts.</summary>
     public double LeadInSeconds { get; set; } = 3;
 
-    /// <summary>Gets or sets the seconds of music after the voice ends.</summary>
-    public double TailSeconds { get; set; } = 5;
+    /// <summary>Gets or sets the seconds of music after the voice ends, before a looping client plays the narration again.</summary>
+    public double TailSeconds { get; set; } = 60;
+
+    /// <summary>Gets or sets a value indicating whether to download a title's theme song (ThemerrDB, via yt-dlp) when it has none.</summary>
+    public bool DownloadThemeSongs { get; set; } = true;
+
+    /// <summary>Gets or sets a yt-dlp to use, or empty to download and update one automatically.</summary>
+    public string YtDlpPath { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets a value indicating whether to use music from a movie's end credits when it has no theme song.</summary>
+    public bool UseCreditsMusic { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether titles without a theme song get background music.</summary>
+    public bool BackgroundForTitlesWithoutTheme { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets an optional folder of your own background music, as seen by the Jellyfin server:
+    /// scary, action, happy, romantic, dramatic or default (.mp3, .m4a, .flac, ...). Missing moods use generated music.
+    /// </summary>
+    public string BackgroundMusicFolder { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the theme music volume (0-1) before ducking.</summary>
     public double MusicVolume { get; set; } = 0.8;

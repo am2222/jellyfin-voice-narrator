@@ -22,6 +22,14 @@
                         <input id="EngineOrder" type="text" is="emby-input" />
                         <div class="fieldDescription">Comma separated: gemini, elevenlabs, typecast, openai. When one is out of quota or has no key, the next is used.</div>
                     </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="NarratorVoice">Narrator</label>
+                        <select id="NarratorVoice" is="emby-select">
+                            <option value="mood">Match the mood (a man for scary, action and drama; a woman for comedy and romance)</option>
+                            <option value="male">Always a man</option>
+                            <option value="female">Always a woman</option>
+                        </select>
+                    </div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="GeminiApiKey">Gemini API key</label>
                         <input id="GeminiApiKey" type="password" is="emby-input" autocomplete="off" />
@@ -36,8 +44,12 @@
                         <input id="ElevenLabsApiKey" type="password" is="emby-input" autocomplete="off" />
                     </div>
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="ElevenLabsVoiceId">ElevenLabs voice id</label>
+                        <label class="inputLabel inputLabelUnfocused" for="ElevenLabsVoiceId">ElevenLabs man's voice id</label>
                         <input id="ElevenLabsVoiceId" type="text" is="emby-input" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ElevenLabsFemaleVoiceId">ElevenLabs woman's voice id</label>
+                        <input id="ElevenLabsFemaleVoiceId" type="text" is="emby-input" />
                     </div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="ElevenLabsModel">ElevenLabs model</label>
@@ -107,6 +119,22 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="TailSeconds">Music after the voice (seconds)</label>
                         <input id="TailSeconds" type="number" is="emby-input" min="0" step="0.5" />
+                        <div class="fieldDescription">Clients loop the theme song, so this is how long the music plays on its own before the narration comes round again.</div>
+                    </div>
+                    <div class="checkboxContainer"><label><input id="BackgroundForTitlesWithoutTheme" type="checkbox" is="emby-checkbox" /><span>Add background music to titles without a theme song</span></label></div>
+                    <div class="fieldDescription">Tried in this order: the title's theme song downloaded from ThemerrDB, music from its end credits, your own music folder, then music generated to match the mood.</div>
+                    <div class="checkboxContainer"><label><input id="DownloadThemeSongs" type="checkbox" is="emby-checkbox" /><span>Download the theme song (ThemerrDB, from YouTube)</span></label></div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="YtDlpPath">yt-dlp path (optional)</label>
+                        <input id="YtDlpPath" type="text" is="emby-input" />
+                        <div class="fieldDescription">Leave empty to let the plugin download yt-dlp and keep it up to date.</div>
+                    </div>
+                    <div class="checkboxContainer"><label><input id="UseCreditsMusic" type="checkbox" is="emby-checkbox" /><span>Use music from the movie's end credits</span></label></div>
+                    <div class="fieldDescription">Picks the smoothest minute of the last ten, so silent credits and dialogue are skipped.</div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="BackgroundMusicFolder">Your own background music folder (optional)</label>
+                        <input id="BackgroundMusicFolder" type="text" is="emby-input" />
+                        <div class="fieldDescription">A folder on the server with files named after a mood: scary, action, happy, romantic, dramatic, or default (e.g. /config/narrator-music/scary.mp3). Moods without a file get music generated to match.</div>
                     </div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="MusicVolume">Music volume (0 - 1)</label>
@@ -123,7 +151,7 @@
             (function () {
                 var pluginId = '60283c3a-d08a-4727-a447-9180bc754b4a';
                 var page = document.querySelector('#VoiceNarratorConfigPage');
-                var fields = function () { return page.querySelectorAll('input[id]'); };
+                var fields = function () { return page.querySelectorAll('input[id], select[id]'); };
 
                 page.addEventListener('pageshow', function () {
                     Dashboard.showLoadingMsg();

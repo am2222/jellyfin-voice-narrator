@@ -1,7 +1,7 @@
 ---
 name: "Voice Narrator"
 guid: "60283c3a-d08a-4727-a447-9180bc754b4a"
-version: "0.2.0.0"
+version: "0.3.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Mood-matched spoken intros for movies and series, played as theme music"
@@ -16,4 +16,4 @@ owner: "majid"
 artifacts:
 - "Jellyfin.Plugin.VoiceNarrator.dll"
 changelog: >
-  Voice titles requested in Seerr before they arrive.
+  Choose a man or a woman narrator. Titles without a theme song get one from ThemerrDB, music from their end credits, or a generated background, a long music stretch before the narration repeats, and remixes reuse the voice instead of calling a voice service again.

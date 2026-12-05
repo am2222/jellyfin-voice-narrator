@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.VoiceNarrator.Configuration;
+using Jellyfin.Plugin.VoiceNarrator.Music;
 using Jellyfin.Plugin.VoiceNarrator.Seerr;
 using Jellyfin.Plugin.VoiceNarrator.Tts;
 using MediaBrowser.Controller.Entities;
@@ -167,13 +168,7 @@ public sealed class NarrationService
         var statePath = Path.Combine(stateDir, "state.json");
         var originalsDir = Path.Combine(stateDir, "originals");
         var narrationPath = Path.Combine(folder, "theme-music", NarrationFileName);
-        var hash = Hash($"{script}|{mood.Name}|{c.MixWithThemeMusic}|{c.LeadInSeconds}|{c.TailSeconds}|{c.MusicVolume}");
-
         var state = ReadState(statePath);
-        if (!force && state?.Hash == hash && File.Exists(narrationPath))
-        {
-            return NarrationOutcome.Skipped;
-        }
 
         // Original theme songs: ones we already moved aside, or ones the user has in place.
         var backedUp = Directory.Exists(originalsDir) ? AudioFiles(originalsDir, SearchOption.AllDirectories).ToList() : [];
@@ -190,11 +185,37 @@ public sealed class NarrationService
             themeSource = null;
         }
 
-        // 1. Speech: a voice made before the title arrived (first narration only), else the engine chain.
+        // Music under the voice: the theme song it has, else its theme song downloaded (ThemerrDB),
+        // else music from its own end credits, else your own file for the mood, else a generated bed.
+        string? bedMood = null;
+        if (themeSource is null && c.BackgroundForTitlesWithoutTheme)
+        {
+            themeSource = await FindTitleMusicAsync(item, Path.Combine(stateDir, "music"), c, ct).ConfigureAwait(false)
+                ?? UserMusicFor(c.BackgroundMusicFolder, mood.Name);
+            bedMood = themeSource is null ? mood.Name : null;
+        }
+
+        var speechHash = Hash($"{script}|{mood.Name}|{(mood.IsFemale(c) ? "female" : "male")}");
+        var hash = Hash($"{speechHash}|{Path.GetFileName(themeSource)}|{bedMood}|{c.LeadInSeconds}|{c.TailSeconds}|{c.MusicVolume}");
+        if (!force && state?.Hash == hash && File.Exists(narrationPath))
+        {
+            return NarrationOutcome.Skipped;
+        }
+
+        // 1. Speech: the voice kept from last time if the script is unchanged (a remix costs no quota),
+        //    a voice made before the title arrived (first narration only), else the engine chain.
         SpeechAudio? speech = null;
         string? engineUsed = null;
         string? pregenKey = state is null ? PregenKey(item) : null;
-        if (pregenKey is not null && Store.TryGet(pregenKey) is { } pre)
+        if (!force && state?.SpeechHash == speechHash && state.SpeechFile is { } kept
+            && File.Exists(Path.Combine(stateDir, kept)))
+        {
+            speech = new SpeechAudio(await File.ReadAllBytesAsync(Path.Combine(stateDir, kept), ct).ConfigureAwait(false), Path.GetExtension(kept).TrimStart('.'));
+            engineUsed = state.Engine;
+            pregenKey = null;
+            _logger.LogInformation("Remixing {Name} with the voice it already has", item.Name);
+        }
+        else if (pregenKey is not null && Store.TryGet(pregenKey) is { } pre)
         {
             speech = pre.Audio;
             engineUsed = pre.Entry.Engine + " (pre-generated from Seerr request)";
@@ -217,7 +238,7 @@ public sealed class NarrationService
         try
         {
             await new AudioMixer(_mediaEncoder.EncoderPath, _mediaEncoder.ProbePath)
-                .RenderAsync(speech, themeSource, tempOut, c, ct).ConfigureAwait(false);
+                .RenderAsync(speech, themeSource, bedMood, tempOut, c, ct).ConfigureAwait(false);
 
             // 3. Move user theme songs aside (once), then put the narration in place.
             Directory.CreateDirectory(originalsDir);
@@ -230,7 +251,16 @@ public sealed class NarrationService
 
             Directory.CreateDirectory(Path.GetDirectoryName(narrationPath)!);
             File.Copy(tempOut, narrationPath, overwrite: true);
-            WriteState(statePath, new NarrationState(hash, engineUsed!, mood.Name, themeSource is not null, DateTime.UtcNow, script));
+
+            // Keep the bare voice so later mix changes don't need the voice service again.
+            var speechFile = "speech." + speech.Format;
+            foreach (var old in Directory.EnumerateFiles(stateDir, "speech.*"))
+            {
+                File.Delete(old);
+            }
+
+            await File.WriteAllBytesAsync(Path.Combine(stateDir, speechFile), speech.Data, ct).ConfigureAwait(false);
+            WriteState(statePath, new NarrationState(hash, engineUsed!, mood.Name, themeSource is not null, DateTime.UtcNow, script, speechHash, speechFile));
             if (pregenKey is not null)
             {
                 Store.Delete(pregenKey);
@@ -241,7 +271,8 @@ public sealed class NarrationService
             File.Delete(tempOut);
         }
 
-        _logger.LogInformation("Narrated {Name} ({Mood}, {Engine}{Mixed})", item.Name, mood.Name, engineUsed, themeSource is null ? string.Empty : ", mixed with theme");
+        var music = themeSource is not null ? ", over " + Path.GetFileName(themeSource) : bedMood is not null ? ", over generated music" : string.Empty;
+        _logger.LogInformation("Narrated {Name} ({Mood}, {Engine}{Music})", item.Name, mood.Name, engineUsed, music);
         await RefreshAsync(item, ct).ConfigureAwait(false);
         return NarrationOutcome.Created;
     }
@@ -448,6 +479,90 @@ public sealed class NarrationService
         return rootThemes.Concat(dirThemes);
     }
 
+    /// <summary>
+    /// The title's own music, fetched once and kept in <paramref name="dir"/>: its theme song from ThemerrDB,
+    /// else a clip of its end credits. When neither works, that is remembered for 30 days.
+    /// </summary>
+    private async Task<string?> FindTitleMusicAsync(BaseItem item, string dir, PluginConfiguration c, CancellationToken ct)
+    {
+        if (Directory.Exists(dir))
+        {
+            var kept = AudioFiles(dir, SearchOption.TopDirectoryOnly).FirstOrDefault(p =>
+                Path.GetFileNameWithoutExtension(p) switch
+                {
+                    "theme" => c.DownloadThemeSongs,
+                    "credits" => c.UseCreditsMusic,
+                    _ => false,
+                });
+            if (kept is not null)
+            {
+                return kept;
+            }
+
+            var noneMarker = Path.Combine(dir, "none");
+            if (File.Exists(noneMarker) && DateTime.UtcNow - File.GetLastWriteTimeUtc(noneMarker) < TimeSpan.FromDays(30))
+            {
+                return null;
+            }
+        }
+
+        Directory.CreateDirectory(dir);
+        if (c.DownloadThemeSongs && item.TryGetProviderId(MetadataProvider.Tmdb, out var tmdb) && int.TryParse(tmdb, out var tmdbId))
+        {
+            try
+            {
+                using var http = _httpClientFactory.CreateClient(nameof(NarrationService));
+                var downloader = new ThemeDownloader(http, Path.Combine(Plugin.Instance!.DataFolderPath, "tools"), c.YtDlpPath);
+                if (await downloader.LookupAsync(item is Series, tmdbId, ct).ConfigureAwait(false) is { } video)
+                {
+                    var file = await downloader.DownloadAsync(video, dir, ct).ConfigureAwait(false);
+                    _logger.LogInformation("Downloaded the theme song for {Name}", item.Name);
+                    return file;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                _logger.LogWarning("Could not download the theme song for {Name}: {Error}", item.Name, ex.Message);
+            }
+        }
+
+        if (c.UseCreditsMusic && item is Movie && File.Exists(item.Path) && item.RunTimeTicks is > 0)
+        {
+            var file = Path.Combine(dir, "credits.m4a");
+            try
+            {
+                var at = await CreditsMusic.ExtractAsync(_mediaEncoder.EncoderPath, item.Path, item.RunTimeTicks.Value / (double)TimeSpan.TicksPerSecond, file, ct).ConfigureAwait(false);
+                if (at is not null)
+                {
+                    _logger.LogInformation("Using music from the end credits of {Name} ({Minutes:0.0} min before the end)", item.Name, ((item.RunTimeTicks.Value / (double)TimeSpan.TicksPerSecond) - at.Value) / 60);
+                    return file;
+                }
+
+                _logger.LogInformation("No music found in the end credits of {Name}", item.Name);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                File.Delete(file);
+                _logger.LogWarning("Could not read the end credits of {Name}: {Error}", item.Name, ex.Message);
+            }
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(dir, "none"), string.Empty, ct).ConfigureAwait(false);
+        return null;
+    }
+
+    private static string? UserMusicFor(string folder, string mood)
+    {
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        var files = AudioFiles(folder, SearchOption.TopDirectoryOnly).ToList();
+        string? Named(string name) => files.FirstOrDefault(p => Path.GetFileNameWithoutExtension(p).Equals(name, StringComparison.OrdinalIgnoreCase));
+        return Named(mood) ?? Named("default");
+    }
+
     private static IEnumerable<string> AudioFiles(string dir, SearchOption option) =>
         Directory.EnumerateFiles(dir, "*", option)
             .Where(p => AudioExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase));
@@ -479,8 +594,10 @@ public sealed class NarrationService
     /// <param name="Hash">Hash of script and mix settings.</param>
     /// <param name="Engine">Engine used.</param>
     /// <param name="Mood">Mood.</param>
-    /// <param name="MixedWithTheme">Whether it was mixed over an original theme.</param>
+    /// <param name="MixedWithTheme">Whether it was mixed over a theme song or music file.</param>
     /// <param name="CreatedUtc">When.</param>
     /// <param name="Script">The narrated text.</param>
-    public sealed record NarrationState(string Hash, string Engine, string Mood, bool MixedWithTheme, DateTime CreatedUtc, string Script);
+    /// <param name="SpeechHash">Hash of script and mood, which the kept voice matches.</param>
+    /// <param name="SpeechFile">The kept voice, inside the state folder.</param>
+    public sealed record NarrationState(string Hash, string Engine, string Mood, bool MixedWithTheme, DateTime CreatedUtc, string Script, string? SpeechHash = null, string? SpeechFile = null);
 }

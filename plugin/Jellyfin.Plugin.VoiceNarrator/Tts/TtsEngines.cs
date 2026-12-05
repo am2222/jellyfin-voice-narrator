@@ -67,7 +67,7 @@ internal static class EngineHttp
     }
 }
 
-/// <summary>Google Gemini TTS: plain-English acting direction, returns raw PCM.</summary>
+/// <summary>Google Gemini TTS: the mood's voice reads the script; returns raw PCM.</summary>
 public sealed class GeminiEngine : ITtsEngine
 {
     /// <inheritdoc />
@@ -79,11 +79,13 @@ public sealed class GeminiEngine : ITtsEngine
         var key = EngineHttp.Require(c.GeminiApiKey, "Gemini API key");
         var body = new
         {
-            contents = new[] { new { parts = new[] { new { text = $"{mood.Direction}\n\n{text}" } } } },
+            // Only the script: Gemini TTS reads prose directions aloud ("Read this like...") and rejects a
+            // system instruction, so the mood comes from the voice picked for it.
+            contents = new[] { new { parts = new[] { new { text } } } },
             generationConfig = new
             {
                 responseModalities = new[] { "AUDIO" },
-                speechConfig = new { voiceConfig = new { prebuiltVoiceConfig = new { voiceName = mood.GeminiVoice } } },
+                speechConfig = new { voiceConfig = new { prebuiltVoiceConfig = new { voiceName = mood.Voices(c).Gemini } } },
             },
         };
         using var req = new HttpRequestMessage(HttpMethod.Post, $"https://generativelanguage.googleapis.com/v1beta/models/{c.GeminiModel}:generateContent")
@@ -109,7 +111,7 @@ public sealed class ElevenLabsEngine : ITtsEngine
     public async Task<SpeechAudio> SynthesizeAsync(HttpClient http, string text, Mood mood, PluginConfiguration c, CancellationToken ct)
     {
         var key = EngineHttp.Require(c.ElevenLabsApiKey, "ElevenLabs API key");
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"https://api.elevenlabs.io/v1/text-to-speech/{c.ElevenLabsVoiceId}?output_format=mp3_44100_128")
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"https://api.elevenlabs.io/v1/text-to-speech/{mood.ElevenLabsVoice(c)}?output_format=mp3_44100_128")
         {
             Content = JsonContent.Create(new { text = $"{mood.ElevenTag} {text}", model_id = c.ElevenLabsModel }),
         };
@@ -131,7 +133,7 @@ public sealed class TypecastEngine : ITtsEngine
         var key = EngineHttp.Require(c.TypecastApiKey, "Typecast API key");
         var body = new
         {
-            voice_id = mood.TypecastVoice,
+            voice_id = mood.Voices(c).Typecast,
             text = text.Length > 2000 ? text[..2000] : text,
             model = "ssfm-v31",
             language = "eng",
@@ -165,7 +167,7 @@ public sealed class OpenAiEngine : ITtsEngine
             Content = JsonContent.Create(new
             {
                 model = c.OpenAiModel,
-                voice = mood.OpenAiVoice,
+                voice = mood.Voices(c).OpenAi,
                 input = text,
                 instructions = mood.Direction,
                 response_format = "mp3",
