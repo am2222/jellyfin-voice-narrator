@@ -74,6 +74,15 @@
                     </div>
 
                     <h3 class="sectionTitle">What to narrate</h3>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="NarrationOrder">Narration order</label>
+                        <input id="NarrationOrder" type="text" is="emby-input" />
+                        <div class="fieldDescription">The parts to read, in order, separated by commas or arrows:
+                            tagline, title, year, genres, director, cast, runtime, overview, rating, scores. Parts you leave out are not read.
+                            For example <i>title, year, overview, cast</i> or <i>title -&gt; genres -&gt; year</i>.
+                            Empty means the default: tagline, title, year, genres, director, cast, runtime, overview, rating, scores.
+                            Changing it re-voices titles at the next run.</div>
+                    </div>
                     <div class="checkboxContainer"><label><input id="IncludeMovies" type="checkbox" is="emby-checkbox" /><span>Movies</span></label></div>
                     <div class="checkboxContainer"><label><input id="IncludeSeries" type="checkbox" is="emby-checkbox" /><span>Series</span></label></div>
                     <div class="checkboxContainer"><label><input id="IncludeGenres" type="checkbox" is="emby-checkbox" /><span>Mention genres</span></label></div>

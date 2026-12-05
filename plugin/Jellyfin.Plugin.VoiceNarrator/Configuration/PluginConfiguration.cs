@@ -52,6 +52,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the max number of new narrations per run (protects free quotas). 0 = unlimited.</summary>
     public int MaxItemsPerRun { get; set; } = 10;
 
+    /// <summary>
+    /// Gets or sets the parts of the narration and their order, e.g. "title, year, genres, cast, overview".
+    /// Parts: tagline, title, year, genres, director, cast, runtime, overview, rating, scores. Parts left out are not spoken.
+    /// </summary>
+    public string NarrationOrder { get; set; } = Narration.ScriptBuilder.DefaultOrder;
+
     /// <summary>Gets or sets a value indicating whether to mention genres.</summary>
     public bool IncludeGenres { get; set; } = true;
 

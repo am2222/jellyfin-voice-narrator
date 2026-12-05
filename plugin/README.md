@@ -7,7 +7,7 @@ A Jellyfin 12.4 plugin. On a schedule it writes a short, trailer-style spoken in
 ## How it works
 
 1. **Scheduled task** *Voice Narrator → Generate voice narrations* (daily, 3 AM) walks movies and series. It narrates at most *Max new narrations per run* items each time.
-2. **Script.** Built from tagline, title and year, genres, director (or creator), top-billed cast, overview, age rating, and audience and critic scores. Each part can be turned off.
+2. **Script.** Built from tagline, title and year, genres, director (or creator), top-billed cast, overview, age rating, and audience and critic scores. *Narration order* picks the parts and their order, e.g. `title, year, overview, cast` or `title -> genres -> year`; parts left out aren't read. Neighbouring parts read naturally: title then year is "Alien, 1979.", genres, director and cast together become "A horror film, directed by Ridley Scott, starring …", and the year on its own is "Released in 1979."
 3. **Mood** comes from the first genre that has one: scary, action, happy, romantic or dramatic. Each mood sets the delivery on every engine. *Narrator* picks the voice: always a man, always a woman, or matched to the mood (a man for scary, action and drama, a woman for comedy and romance).
 4. **Voice engines** are tried in order. When one is out of quota or has no key, the next is used for the rest of the run:
    - `gemini` — acting direction in plain English.
