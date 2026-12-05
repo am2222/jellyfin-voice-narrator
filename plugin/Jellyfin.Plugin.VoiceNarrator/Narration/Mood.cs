@@ -21,7 +21,7 @@ public sealed record Mood(
     string TypecastPreset,
     double TypecastIntensity)
 {
-    /// <summary>Gets all moods; first genre match wins, the last one is the default.</summary>
+    /// <summary>Gets all moods; the last one is the default.</summary>
     public static IReadOnlyList<Mood> All { get; } =
     [
         new("scary", ["horror", "thriller", "mystery"],
@@ -36,7 +36,7 @@ public sealed record Mood(
         new("romantic", ["romance"],
             "Read this softly and tenderly, unhurried and a little wistful.",
             "Aoede", "shimmer", "[softly]", "tc_68f04250d96385a3aa5e8865", "tonedown", 1.0),
-        new("dramatic", ["drama", "crime", "history", "documentary"],
+        new("dramatic", ["crime", "history", "documentary"], // plain "drama" is too common to decide; it falls through to this default
             "Read this like a prestige drama trailer: serious, measured and grounded.",
             "Orus", "sage", "[serious]", "tc_6af54d6a6b24a08feffb40b4", "tonedown", 1.1),
     ];
@@ -46,7 +46,17 @@ public sealed record Mood(
     /// <returns>The mood.</returns>
     public static Mood For(IEnumerable<string> genres)
     {
-        var set = new HashSet<string>(genres.Select(g => g.Trim().ToLowerInvariant()));
-        return All.FirstOrDefault(m => m.Genres.Any(set.Contains)) ?? All[^1];
+        // Metadata lists the main genre first, so the first genre with a mood decides.
+        foreach (var g in genres)
+        {
+            var key = g.Trim().ToLowerInvariant();
+            var mood = All.FirstOrDefault(m => m.Genres.Contains(key));
+            if (mood is not null)
+            {
+                return mood;
+            }
+        }
+
+        return All[^1];
     }
 }

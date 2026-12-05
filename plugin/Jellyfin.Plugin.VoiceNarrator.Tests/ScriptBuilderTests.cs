@@ -65,6 +65,9 @@ public class ScriptBuilderTests
     [InlineData(new[] { "Drama", "Comedy" }, "happy")]
     [InlineData(new[] { "Romance" }, "romantic")]
     [InlineData(new[] { "Western" }, "action")]
+    [InlineData(new[] { "Animation", "Comedy", "Sci-Fi & Fantasy" }, "happy")]
+    [InlineData(new[] { "Science Fiction", "Horror" }, "action")]
+    [InlineData(new[] { "Drama" }, "dramatic")]
     [InlineData(new string[0], "dramatic")]
     public void Mood_FromGenres(string[] genres, string mood) => Assert.Equal(mood, Mood.For(genres).Name);
 }

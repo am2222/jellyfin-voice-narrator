@@ -26,7 +26,7 @@ public sealed class GenerateNarrationsTask : IScheduledTask
     public string Key => "VoiceNarratorGenerate";
 
     /// <inheritdoc />
-    public string Description => "Writes a mood-matched spoken intro (genres, ratings, cast, plot) for each movie and series and plays it as the theme song.";
+    public string Description => "Writes a mood-matched spoken intro (genres, ratings, cast, plot) for each movie and series and plays it as the theme song. Also voices titles requested in Seerr ahead of time.";
 
     /// <inheritdoc />
     public string Category => "Voice Narrator";
@@ -38,6 +38,7 @@ public sealed class GenerateNarrationsTask : IScheduledTask
         var items = _service.GetCandidates(config);
         var unavailable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int created = 0, failed = 0;
+        var noEngine = false;
 
         for (var i = 0; i < items.Count; i++)
         {
@@ -59,6 +60,7 @@ public sealed class GenerateNarrationsTask : IScheduledTask
                 else if (outcome == NarrationOutcome.NoEngine)
                 {
                     _logger.LogWarning("No voice engine available (all out of quota or not configured); stopping until the next run");
+                    noEngine = true;
                     break;
                 }
             }
@@ -70,6 +72,16 @@ public sealed class GenerateNarrationsTask : IScheduledTask
         }
 
         _logger.LogInformation("Voice narrations: {Created} created, {Failed} failed, {Total} items checked", created, failed, items.Count);
+
+        // Seerr requests that haven't arrived yet: voice them now so they're ready on arrival.
+        if (!noEngine)
+        {
+            var (pregenerated, _) = await _service.PregenerateRequestsAsync(config, unavailable, cancellationToken).ConfigureAwait(false);
+            if (pregenerated > 0)
+            {
+                _logger.LogInformation("Pre-generated {Count} narrations for Seerr requests", pregenerated);
+            }
+        }
         progress.Report(100);
     }
 

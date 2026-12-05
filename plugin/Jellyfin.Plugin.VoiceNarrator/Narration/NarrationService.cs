@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.VoiceNarrator.Configuration;
+using Jellyfin.Plugin.VoiceNarrator.Seerr;
 using Jellyfin.Plugin.VoiceNarrator.Tts;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
@@ -10,6 +11,7 @@ using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
 using MediaBrowser.Controller.Providers;
+using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.IO;
 using Microsoft.Extensions.Logging;
 
@@ -188,39 +190,21 @@ public sealed class NarrationService
             themeSource = null;
         }
 
-        // 1. Speech, walking the engine chain.
+        // 1. Speech: a voice made before the title arrived (first narration only), else the engine chain.
         SpeechAudio? speech = null;
         string? engineUsed = null;
-        foreach (var name in c.EngineOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        string? pregenKey = state is null ? PregenKey(item) : null;
+        if (pregenKey is not null && Store.TryGet(pregenKey) is { } pre)
         {
-            var engine = Engines.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (engine is null || unavailable.Contains(engine.Name))
-            {
-                continue;
-            }
-
-            try
-            {
-                using var http = _httpClientFactory.CreateClient(nameof(NarrationService));
-                http.Timeout = TimeSpan.FromMinutes(3);
-                speech = await engine.SynthesizeAsync(http, script, mood, c, ct).ConfigureAwait(false);
-                engineUsed = engine.Name;
-                break;
-            }
-            catch (EngineUnavailableException ex)
-            {
-                _logger.LogWarning("Voice engine {Engine} unavailable for the rest of this run: {Reason}", engine.Name, ex.Message);
-                unavailable.Add(engine.Name);
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or KeyNotFoundException or System.Text.Json.JsonException)
-            {
-                if (ct.IsCancellationRequested)
-                {
-                    throw;
-                }
-
-                _logger.LogWarning(ex, "Voice engine {Engine} failed for {Name}; trying the next one", engine.Name, item.Name);
-            }
+            speech = pre.Audio;
+            engineUsed = pre.Entry.Engine + " (pre-generated from Seerr request)";
+            script = pre.Entry.Script;
+            _logger.LogInformation("Using the voice pre-generated for {Name} when it was requested", item.Name);
+        }
+        else
+        {
+            pregenKey = null;
+            (speech, engineUsed) = await SynthesizeAsync(script, mood, c, unavailable, item.Name, ct).ConfigureAwait(false);
         }
 
         if (speech is null)
@@ -247,6 +231,10 @@ public sealed class NarrationService
             Directory.CreateDirectory(Path.GetDirectoryName(narrationPath)!);
             File.Copy(tempOut, narrationPath, overwrite: true);
             WriteState(statePath, new NarrationState(hash, engineUsed!, mood.Name, themeSource is not null, DateTime.UtcNow, script));
+            if (pregenKey is not null)
+            {
+                Store.Delete(pregenKey);
+            }
         }
         finally
         {
@@ -256,6 +244,86 @@ public sealed class NarrationService
         _logger.LogInformation("Narrated {Name} ({Mood}, {Engine}{Mixed})", item.Name, mood.Name, engineUsed, themeSource is null ? string.Empty : ", mixed with theme");
         await RefreshAsync(item, ct).ConfigureAwait(false);
         return NarrationOutcome.Created;
+    }
+
+    /// <summary>Voices titles requested in Seerr that are not in the library yet.</summary>
+    /// <param name="c">Configuration.</param>
+    /// <param name="unavailable">Engines out of quota during this run; updated in place.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Number voiced, and whether every engine was unavailable.</returns>
+    public async Task<(int Created, bool NoEngine)> PregenerateRequestsAsync(PluginConfiguration c, ISet<string> unavailable, CancellationToken ct)
+    {
+        if (!c.PregenerateRequests || string.IsNullOrWhiteSpace(c.SeerrUrl) || string.IsNullOrWhiteSpace(c.SeerrApiKey))
+        {
+            return (0, false);
+        }
+
+        var pruned = Store.Prune(TimeSpan.FromDays(180));
+        if (pruned > 0)
+        {
+            _logger.LogInformation("Deleted {Count} pre-generated narrations for requests that never arrived", pruned);
+        }
+
+        using var http = _httpClientFactory.CreateClient(nameof(NarrationService));
+        http.Timeout = TimeSpan.FromMinutes(3);
+        var seerr = new SeerrClient(http, c.SeerrUrl, c.SeerrApiKey.Trim());
+        IReadOnlyList<SeerrRequestedMedia> upcoming;
+        try
+        {
+            upcoming = await seerr.GetUpcomingAsync(500, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            if (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            _logger.LogWarning(ex, "Could not read requests from Seerr at {Url}", c.SeerrUrl);
+            return (0, false);
+        }
+
+        var created = 0;
+        foreach (var media in upcoming)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (c.MaxPregeneratePerRun > 0 && created >= c.MaxPregeneratePerRun)
+            {
+                break;
+            }
+
+            if (Store.Contains(media.Key) || InLibrary(media))
+            {
+                continue;
+            }
+
+            try
+            {
+                var subject = await seerr.GetSubjectAsync(media, ct).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(subject.Overview))
+                {
+                    continue;
+                }
+
+                var script = ScriptBuilder.Build(subject, c);
+                var mood = Mood.For(subject.Genres);
+                var (speech, engine) = await SynthesizeAsync(script, mood, c, unavailable, subject.Title, ct).ConfigureAwait(false);
+                if (speech is null)
+                {
+                    return (created, true);
+                }
+
+                Store.Save(media.Key, new PregeneratedEntry(subject.Title, script, mood.Name, engine!, speech.Format, DateTime.UtcNow), speech);
+                created++;
+                _logger.LogInformation("Pre-generated narration for requested {Title} ({Mood}, {Engine})", subject.Title, mood.Name, engine);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                _logger.LogWarning(ex, "Could not pre-generate narration for {Key}", media.Key);
+            }
+        }
+
+        return (created, false);
     }
 
     /// <summary>Removes the narration and puts original theme songs back.</summary>
@@ -303,6 +371,58 @@ public sealed class NarrationService
         _logger.LogInformation("Removed narration from {Name}", item.Name);
         await RefreshAsync(item, ct).ConfigureAwait(false);
         return true;
+    }
+
+    private PregeneratedStore Store => new(Path.Combine(Plugin.Instance!.DataFolderPath, "pregenerated"));
+
+    private static string? PregenKey(BaseItem item) =>
+        item.TryGetProviderId(MetadataProvider.Tmdb, out var tmdb) && int.TryParse(tmdb, out var id)
+            ? new SeerrRequestedMedia(item is Series ? "tv" : "movie", id).Key
+            : null;
+
+    private bool InLibrary(SeerrRequestedMedia media) =>
+        _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = [media.MediaType == "tv" ? BaseItemKind.Series : BaseItemKind.Movie],
+            Recursive = true,
+            HasAnyProviderId = new Dictionary<string, string> { [nameof(MetadataProvider.Tmdb)] = media.TmdbId.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+            Limit = 1,
+        }).Count > 0;
+
+    private async Task<(SpeechAudio? Speech, string? Engine)> SynthesizeAsync(
+        string script, Mood mood, PluginConfiguration c, ISet<string> unavailable, string title, CancellationToken ct)
+    {
+        foreach (var name in c.EngineOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var engine = Engines.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (engine is null || unavailable.Contains(engine.Name))
+            {
+                continue;
+            }
+
+            try
+            {
+                using var http = _httpClientFactory.CreateClient(nameof(NarrationService));
+                http.Timeout = TimeSpan.FromMinutes(3);
+                return (await engine.SynthesizeAsync(http, script, mood, c, ct).ConfigureAwait(false), engine.Name);
+            }
+            catch (EngineUnavailableException ex)
+            {
+                _logger.LogWarning("Voice engine {Engine} unavailable for the rest of this run: {Reason}", engine.Name, ex.Message);
+                unavailable.Add(engine.Name);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or KeyNotFoundException or System.Text.Json.JsonException)
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+
+                _logger.LogWarning(ex, "Voice engine {Engine} failed for {Name}; trying the next one", engine.Name, title);
+            }
+        }
+
+        return (null, null);
     }
 
     private async Task RefreshAsync(BaseItem item, CancellationToken ct)

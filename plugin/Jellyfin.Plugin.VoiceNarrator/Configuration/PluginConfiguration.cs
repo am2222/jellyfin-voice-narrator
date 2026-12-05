@@ -64,6 +64,18 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether to mention the runtime.</summary>
     public bool IncludeRuntime { get; set; } = false;
 
+    /// <summary>Gets or sets a value indicating whether to voice titles requested in Seerr before they arrive.</summary>
+    public bool PregenerateRequests { get; set; } = true;
+
+    /// <summary>Gets or sets the Seerr URL (as reachable from the Jellyfin server).</summary>
+    public string SeerrUrl { get; set; } = "http://seerr:5055";
+
+    /// <summary>Gets or sets the Seerr API key (Seerr → Settings → General).</summary>
+    public string SeerrApiKey { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the max requested titles to voice per run.</summary>
+    public int MaxPregeneratePerRun { get; set; } = 5;
+
     /// <summary>Gets or sets a value indicating whether to mix the narration over an existing theme song.</summary>
     public bool MixWithThemeMusic { get; set; } = true;
 

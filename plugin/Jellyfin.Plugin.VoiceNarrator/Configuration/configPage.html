@@ -79,6 +79,24 @@
                         <div class="fieldDescription">Keeps free quotas from running out in one night. 0 = no limit.</div>
                     </div>
 
+                    <h3 class="sectionTitle">Seerr requests</h3>
+                    <div class="checkboxContainer"><label><input id="PregenerateRequests" type="checkbox" is="emby-checkbox" /><span>Voice requested titles before they arrive</span></label></div>
+                    <div class="fieldDescription">Pending and downloading requests are voiced ahead of time, so the narration is ready the moment the title lands in the library. Unused ones are deleted after 180 days.</div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="SeerrUrl">Seerr URL</label>
+                        <input id="SeerrUrl" type="text" is="emby-input" />
+                        <div class="fieldDescription">As reachable from the Jellyfin server, e.g. http://seerr:5055 inside Docker.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="SeerrApiKey">Seerr API key</label>
+                        <input id="SeerrApiKey" type="password" is="emby-input" autocomplete="off" />
+                        <div class="fieldDescription">Seerr &rarr; Settings &rarr; General &rarr; API Key.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxPregeneratePerRun">Max requested titles to voice per run</label>
+                        <input id="MaxPregeneratePerRun" type="number" is="emby-input" min="0" />
+                    </div>
+
                     <h3 class="sectionTitle">Theme music</h3>
                     <div class="checkboxContainer"><label><input id="MixWithThemeMusic" type="checkbox" is="emby-checkbox" /><span>Mix narration over the item's existing theme song</span></label></div>
                     <div class="fieldDescription">The original is moved to the hidden ".voice-narrator" folder and restored by the "Remove voice narrations" task.</div>
