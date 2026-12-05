@@ -1,0 +1,21 @@
+[
+  {
+    "guid": "60283c3a-d08a-4727-a447-9180bc754b4a",
+    "name": "Voice Narrator",
+    "overview": "Mood-matched spoken intros for movies and series, played as theme music",
+    "description": "On a schedule, narrates each movie and series (tagline, title, genres, director, cast, plot, ratings) with Gemini, ElevenLabs, Typecast or any OpenAI-compatible TTS, mixes it over the existing theme song, and saves it as theme music so Moonfin and other clients play it.",
+    "owner": "am2222",
+    "category": "Metadata",
+    "imageUrl": "",
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "Version 0.1.0.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/am2222/jellyfin-voice-narrator/releases/download/v0.1.0.0/voice-narrator_0.1.0.0.zip",
+        "checksum": "fe9d97ae5b1804ad0ea959cb29444e0b",
+        "timestamp": "2026-12-05T00:57:29Z"
+      }
+    ]
+  }
+]
