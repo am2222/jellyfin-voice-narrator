@@ -1,7 +1,7 @@
 ---
 name: "Voice Narrator"
 guid: "60283c3a-d08a-4727-a447-9180bc754b4a"
-version: "0.4.0.0"
+version: "0.5.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Mood-matched spoken intros for movies and series, played as theme music"
@@ -16,4 +16,4 @@ owner: "majid"
 artifacts:
 - "Jellyfin.Plugin.VoiceNarrator.dll"
 changelog: >
-  Choose which parts the narration reads and in what order.
+  Pick the man's and the woman's voice for each voice service from a list on the settings page.

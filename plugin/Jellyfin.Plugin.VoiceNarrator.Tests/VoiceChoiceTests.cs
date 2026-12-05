@@ -23,7 +23,7 @@ public class VoiceChoiceTests
         var c = new PluginConfiguration { NarratorVoice = "male" };
         foreach (var m in Mood.All)
         {
-            Assert.Same(m.Male, m.Voices(c));
+            Assert.Equal(m.Male, m.Voices(c));
             Assert.Equal(c.ElevenLabsVoiceId, m.ElevenLabsVoice(c));
         }
     }
@@ -34,7 +34,7 @@ public class VoiceChoiceTests
         var c = new PluginConfiguration { NarratorVoice = "female" };
         foreach (var m in Mood.All)
         {
-            Assert.Same(m.Female, m.Voices(c));
+            Assert.Equal(m.Female, m.Voices(c));
             Assert.Equal(c.ElevenLabsFemaleVoiceId, m.ElevenLabsVoice(c));
         }
     }

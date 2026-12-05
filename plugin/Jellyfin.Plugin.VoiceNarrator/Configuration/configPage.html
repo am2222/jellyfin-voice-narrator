@@ -44,14 +44,6 @@
                         <input id="ElevenLabsApiKey" type="password" is="emby-input" autocomplete="off" />
                     </div>
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="ElevenLabsVoiceId">ElevenLabs man's voice id</label>
-                        <input id="ElevenLabsVoiceId" type="text" is="emby-input" />
-                    </div>
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="ElevenLabsFemaleVoiceId">ElevenLabs woman's voice id</label>
-                        <input id="ElevenLabsFemaleVoiceId" type="text" is="emby-input" />
-                    </div>
-                    <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="ElevenLabsModel">ElevenLabs model</label>
                         <input id="ElevenLabsModel" type="text" is="emby-input" />
                     </div>
@@ -71,6 +63,51 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="OpenAiModel">OpenAI-compatible model</label>
                         <input id="OpenAiModel" type="text" is="emby-input" />
+                    </div>
+
+                    <h3 class="sectionTitle">Voices</h3>
+                    <div class="fieldDescription">Pick the man's and the woman's voice for each service. <i>Default</i> uses a voice chosen for each mood.
+                        The Typecast and ElevenLabs lists come from your account, so save the API key first and reopen this page.
+                        Changing a voice re-voices titles at the next run.</div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="GeminiMaleVoice">Gemini: man</label>
+                        <select id="GeminiMaleVoice" is="emby-select" data-engine="gemini" data-gender="male"></select>
+                        <div class="fieldDescription voiceNote" data-engine="gemini"></div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="GeminiFemaleVoice">Gemini: woman</label>
+                        <select id="GeminiFemaleVoice" is="emby-select" data-engine="gemini" data-gender="female"></select>
+                        <div class="fieldDescription voiceNote" data-engine="gemini"></div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="ElevenLabsVoiceId">ElevenLabs: man</label>
+                        <select id="ElevenLabsVoiceId" is="emby-select" data-engine="elevenlabs" data-gender="male"></select>
+                        <div class="fieldDescription voiceNote" data-engine="elevenlabs"></div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="ElevenLabsFemaleVoiceId">ElevenLabs: woman</label>
+                        <select id="ElevenLabsFemaleVoiceId" is="emby-select" data-engine="elevenlabs" data-gender="female"></select>
+                        <div class="fieldDescription voiceNote" data-engine="elevenlabs"></div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="TypecastMaleVoice">Typecast: man</label>
+                        <select id="TypecastMaleVoice" is="emby-select" data-engine="typecast" data-gender="male"></select>
+                        <div class="fieldDescription voiceNote" data-engine="typecast"></div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="TypecastFemaleVoice">Typecast: woman</label>
+                        <select id="TypecastFemaleVoice" is="emby-select" data-engine="typecast" data-gender="female"></select>
+                        <div class="fieldDescription voiceNote" data-engine="typecast"></div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="OpenAiMaleVoice">OpenAI: man</label>
+                        <select id="OpenAiMaleVoice" is="emby-select" data-engine="openai" data-gender="male"></select>
+                        <div class="fieldDescription voiceNote" data-engine="openai"></div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="OpenAiFemaleVoice">OpenAI: woman</label>
+                        <select id="OpenAiFemaleVoice" is="emby-select" data-engine="openai" data-gender="female"></select>
+                        <div class="fieldDescription voiceNote" data-engine="openai"></div>
                     </div>
 
                     <h3 class="sectionTitle">What to narrate</h3>
@@ -162,9 +199,57 @@
                 var page = document.querySelector('#VoiceNarratorConfigPage');
                 var fields = function () { return page.querySelectorAll('input[id], select[id]'); };
 
+                var voiceCache = {};
+                function voicesFor(engine) {
+                    if (!voiceCache[engine]) {
+                        voiceCache[engine] = ApiClient.getJSON(ApiClient.getUrl('VoiceNarrator/Voices/' + engine))
+                            .then(function (list) { return { list: list }; }, function () { return { list: [], failed: true }; });
+                    }
+                    return voiceCache[engine];
+                }
+
+                function option(value, text) {
+                    var o = document.createElement('option');
+                    o.value = value;
+                    o.textContent = text;
+                    return o;
+                }
+
+                // Fill each voice dropdown: Default (except ElevenLabs), matching gender, then the rest; keep the saved value.
+                function fillVoices(config) {
+                    var selects = Array.prototype.slice.call(page.querySelectorAll('select[data-engine]'));
+                    return Promise.all(selects.map(function (sel) {
+                        var engine = sel.getAttribute('data-engine');
+                        var gender = sel.getAttribute('data-gender');
+                        return voicesFor(engine).then(function (r) {
+                            sel.innerHTML = '';
+                            if (engine !== 'elevenlabs') { sel.appendChild(option('', 'Default (a voice chosen for each mood)')); }
+                            var label = function (v) { return v.Name + (v.Description ? ' (' + v.Description + ')' : '') + (v.Gender !== gender ? ' [' + v.Gender + ']' : ''); };
+                            var match = r.list.filter(function (v) { return v.Gender === gender || v.Gender === 'neutral'; });
+                            var other = r.list.filter(function (v) { return v.Gender !== gender && v.Gender !== 'neutral'; });
+                            [[match, gender === 'male' ? 'Men' : 'Women'], [other, 'Other voices']].forEach(function (g) {
+                                if (!g[0].length) { return; }
+                                var group = document.createElement('optgroup');
+                                group.label = g[1];
+                                g[0].forEach(function (v) { group.appendChild(option(v.Id, label(v))); });
+                                sel.appendChild(group);
+                            });
+                            var current = config[sel.id];
+                            if (current && !r.list.some(function (v) { return v.Id === current; })) {
+                                sel.appendChild(option(current, current + ' (saved)'));
+                            }
+                            var note = sel.parentNode.querySelector('.voiceNote');
+                            if (note) { note.textContent = r.failed ? 'Could not load the voices: save the API key for this service, then reopen this page.' : ''; }
+                        });
+                    }));
+                }
+
                 page.addEventListener('pageshow', function () {
                     Dashboard.showLoadingMsg();
+                    voiceCache = {};
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        return fillVoices(config).then(function () { return config; });
+                    }).then(function (config) {
                         fields().forEach(function (el) {
                             if (el.type === 'checkbox') { el.checked = !!config[el.id]; }
                             else { el.value = config[el.id] == null ? '' : config[el.id]; }

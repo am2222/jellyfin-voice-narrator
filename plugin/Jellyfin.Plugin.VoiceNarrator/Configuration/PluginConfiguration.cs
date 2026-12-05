@@ -22,6 +22,24 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the narrator: "mood" (a man or a woman depending on the mood), "male" or "female".</summary>
     public string NarratorVoice { get; set; } = "mood";
 
+    /// <summary>Gets or sets the Gemini voice for a man, or empty to pick one per mood.</summary>
+    public string GeminiMaleVoice { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Gemini voice for a woman, or empty to pick one per mood.</summary>
+    public string GeminiFemaleVoice { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Typecast voice id for a man, or empty to pick one per mood.</summary>
+    public string TypecastMaleVoice { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Typecast voice id for a woman, or empty to pick one per mood.</summary>
+    public string TypecastFemaleVoice { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the OpenAI voice for a man, or empty to pick one per mood.</summary>
+    public string OpenAiMaleVoice { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the OpenAI voice for a woman, or empty to pick one per mood.</summary>
+    public string OpenAiFemaleVoice { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the ElevenLabs man's voice id (default George).</summary>
     public string ElevenLabsVoiceId { get; set; } = "JBFqnCBsd6RMkjVDRZzb";
 

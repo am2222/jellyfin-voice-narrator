@@ -124,6 +124,9 @@ public sealed class ElevenLabsEngine : ITtsEngine
 /// <summary>Typecast ssfm-v31: emotion presets.</summary>
 public sealed class TypecastEngine : ITtsEngine
 {
+    /// <summary>The Typecast model used.</summary>
+    public const string Model = "ssfm-v31";
+
     /// <inheritdoc />
     public string Name => "typecast";
 
@@ -135,7 +138,7 @@ public sealed class TypecastEngine : ITtsEngine
         {
             voice_id = mood.Voices(c).Typecast,
             text = text.Length > 2000 ? text[..2000] : text,
-            model = "ssfm-v31",
+            model = Model,
             language = "eng",
             prompt = new { emotion_type = "preset", emotion_preset = mood.TypecastPreset, emotion_intensity = mood.TypecastIntensity },
             output = new { audio_format = "mp3" },

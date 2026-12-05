@@ -195,7 +195,7 @@ public sealed class NarrationService
             bedMood = themeSource is null ? mood.Name : null;
         }
 
-        var speechHash = Hash($"{script}|{mood.Name}|{(mood.IsFemale(c) ? "female" : "male")}");
+        var speechHash = Hash($"{script}|{mood.Name}|{mood.VoiceKey(c)}");
         var hash = Hash($"{speechHash}|{Path.GetFileName(themeSource)}|{bedMood}|{c.LeadInSeconds}|{c.TailSeconds}|{c.MusicVolume}");
         if (!force && state?.Hash == hash && File.Exists(narrationPath))
         {

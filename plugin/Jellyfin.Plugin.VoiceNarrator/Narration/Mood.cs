@@ -96,7 +96,33 @@ public sealed record Mood(
     /// <summary>The narrator's voice on each engine.</summary>
     /// <param name="c">Configuration.</param>
     /// <returns>The voices.</returns>
-    public VoiceSet Voices(PluginConfiguration c) => IsFemale(c) ? Female : Male;
+    public VoiceSet Voices(PluginConfiguration c)
+    {
+        var female = IsFemale(c);
+        var mood = female ? Female : Male;
+        static string Pick(string chosen, string fallback) => string.IsNullOrWhiteSpace(chosen) ? fallback : chosen.Trim();
+        return new VoiceSet(
+            Pick(female ? c.GeminiFemaleVoice : c.GeminiMaleVoice, mood.Gemini),
+            Pick(female ? c.OpenAiFemaleVoice : c.OpenAiMaleVoice, mood.OpenAi),
+            Pick(female ? c.TypecastFemaleVoice : c.TypecastMaleVoice, mood.Typecast));
+    }
+
+    /// <summary>Describes the voices that would read this mood, so a change of voice re-voices the title.</summary>
+    /// <param name="c">Configuration.</param>
+    /// <returns>A stable description.</returns>
+    public string VoiceKey(PluginConfiguration c)
+    {
+        var gender = IsFemale(c) ? "female" : "male";
+        var v = Voices(c);
+        var mood = IsFemale(c) ? Female : Male;
+        var defaults = new PluginConfiguration();
+        var defaultEleven = IsFemale(c) ? defaults.ElevenLabsFemaleVoiceId : defaults.ElevenLabsVoiceId;
+
+        // Unchanged voices keep the old key, so upgrading doesn't re-voice every title.
+        return v == mood && ElevenLabsVoice(c) == defaultEleven
+            ? gender
+            : $"{gender}|{v.Gemini}|{v.OpenAi}|{v.Typecast}|{ElevenLabsVoice(c)}";
+    }
 
     /// <summary>The ElevenLabs voice id.</summary>
     /// <param name="c">Configuration.</param>
