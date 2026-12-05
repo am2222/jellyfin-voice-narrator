@@ -1,0 +1,19 @@
+---
+name: "Voice Narrator"
+guid: "60283c3a-d08a-4727-a447-9180bc754b4a"
+version: "0.1.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Mood-matched spoken intros for movies and series, played as theme music"
+description: >
+  On a schedule, writes a short trailer-style narration for each movie and series
+  (tagline, title, genres, director, cast, plot, ratings), voiced by Gemini, ElevenLabs,
+  Typecast or any OpenAI-compatible TTS with automatic fallback, mixed over the item's
+  existing theme song, and saved as theme music so Moonfin and other clients play it
+  on the details page.
+category: "Metadata"
+owner: "majid"
+artifacts:
+- "Jellyfin.Plugin.VoiceNarrator.dll"
+changelog: >
+  Initial version.

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Voice Narrator</title>
+</head>
+<body>
+    <div id="VoiceNarratorConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="VoiceNarratorConfigForm">
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Voice Narrator</h2>
+                        <p>Writes a short, mood-matched spoken intro for each movie and series and plays it as the item's theme song.
+                           Run it from <b>Dashboard &rarr; Scheduled Tasks &rarr; Voice Narrator</b> (it also runs daily at 3 AM).
+                           Clients must have <i>Play theme music</i> turned on.</p>
+                    </div>
+
+                    <h3 class="sectionTitle">Voice engines</h3>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="EngineOrder">Engine order</label>
+                        <input id="EngineOrder" type="text" is="emby-input" />
+                        <div class="fieldDescription">Comma separated: gemini, elevenlabs, typecast, openai. When one is out of quota or has no key, the next is used.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="GeminiApiKey">Gemini API key</label>
+                        <input id="GeminiApiKey" type="password" is="emby-input" autocomplete="off" />
+                        <div class="fieldDescription">Free key at aistudio.google.com/apikey</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="GeminiModel">Gemini TTS model</label>
+                        <input id="GeminiModel" type="text" is="emby-input" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ElevenLabsApiKey">ElevenLabs API key</label>
+                        <input id="ElevenLabsApiKey" type="password" is="emby-input" autocomplete="off" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ElevenLabsVoiceId">ElevenLabs voice id</label>
+                        <input id="ElevenLabsVoiceId" type="text" is="emby-input" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ElevenLabsModel">ElevenLabs model</label>
+                        <input id="ElevenLabsModel" type="text" is="emby-input" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TypecastApiKey">Typecast API key</label>
+                        <input id="TypecastApiKey" type="password" is="emby-input" autocomplete="off" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="OpenAiBaseUrl">OpenAI-compatible base URL</label>
+                        <input id="OpenAiBaseUrl" type="text" is="emby-input" />
+                        <div class="fieldDescription">https://api.openai.com/v1, or a self-hosted server such as Kokoro-FastAPI (http://host:8880/v1) for free, unlimited speech.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="OpenAiApiKey">OpenAI API key</label>
+                        <input id="OpenAiApiKey" type="password" is="emby-input" autocomplete="off" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="OpenAiModel">OpenAI-compatible model</label>
+                        <input id="OpenAiModel" type="text" is="emby-input" />
+                    </div>
+
+                    <h3 class="sectionTitle">What to narrate</h3>
+                    <div class="checkboxContainer"><label><input id="IncludeMovies" type="checkbox" is="emby-checkbox" /><span>Movies</span></label></div>
+                    <div class="checkboxContainer"><label><input id="IncludeSeries" type="checkbox" is="emby-checkbox" /><span>Series</span></label></div>
+                    <div class="checkboxContainer"><label><input id="IncludeGenres" type="checkbox" is="emby-checkbox" /><span>Mention genres</span></label></div>
+                    <div class="checkboxContainer"><label><input id="IncludeRatings" type="checkbox" is="emby-checkbox" /><span>Mention ratings (age rating, audience and critic scores)</span></label></div>
+                    <div class="checkboxContainer"><label><input id="IncludeDirector" type="checkbox" is="emby-checkbox" /><span>Mention director / creator</span></label></div>
+                    <div class="checkboxContainer"><label><input id="IncludeCast" type="checkbox" is="emby-checkbox" /><span>Mention cast</span></label></div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="CastCount">Cast members to mention</label>
+                        <input id="CastCount" type="number" is="emby-input" min="0" max="10" />
+                    </div>
+                    <div class="checkboxContainer"><label><input id="IncludeRuntime" type="checkbox" is="emby-checkbox" /><span>Mention runtime</span></label></div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxItemsPerRun">Max new narrations per run</label>
+                        <input id="MaxItemsPerRun" type="number" is="emby-input" min="0" />
+                        <div class="fieldDescription">Keeps free quotas from running out in one night. 0 = no limit.</div>
+                    </div>
+
+                    <h3 class="sectionTitle">Theme music</h3>
+                    <div class="checkboxContainer"><label><input id="MixWithThemeMusic" type="checkbox" is="emby-checkbox" /><span>Mix narration over the item's existing theme song</span></label></div>
+                    <div class="fieldDescription">The original is moved to the hidden ".voice-narrator" folder and restored by the "Remove voice narrations" task.</div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="LeadInSeconds">Music before the voice (seconds)</label>
+                        <input id="LeadInSeconds" type="number" is="emby-input" min="0" step="0.5" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TailSeconds">Music after the voice (seconds)</label>
+                        <input id="TailSeconds" type="number" is="emby-input" min="0" step="0.5" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MusicVolume">Music volume (0 - 1)</label>
+                        <input id="MusicVolume" type="number" is="emby-input" min="0" max="1" step="0.05" />
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = '60283c3a-d08a-4727-a447-9180bc754b4a';
+                var page = document.querySelector('#VoiceNarratorConfigPage');
+                var fields = function () { return page.querySelectorAll('input[id]'); };
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        fields().forEach(function (el) {
+                            if (el.type === 'checkbox') { el.checked = !!config[el.id]; }
+                            else { el.value = config[el.id] == null ? '' : config[el.id]; }
+                        });
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#VoiceNarratorConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        fields().forEach(function (el) {
+                            if (el.type === 'checkbox') { config[el.id] = el.checked; }
+                            else if (el.type === 'number') { config[el.id] = el.value === '' ? 0 : Number(el.value); }
+                            else { config[el.id] = el.value.trim(); }
+                        });
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(Dashboard.processPluginConfigurationUpdateResult);
+                    });
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>
