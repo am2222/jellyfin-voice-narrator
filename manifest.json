@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "0.4.0.0",
+        "changelog": "Version 0.4.0.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/am2222/jellyfin-voice-narrator/releases/download/v0.4.0.0/voice-narrator_0.4.0.0.zip",
+        "checksum": "6bb64e5b5b9bb7c4bfcfacd0b70b6cf8",
+        "timestamp": "2026-12-05T15:21:21Z"
+      },
+      {
         "version": "0.3.0.0",
         "changelog": "Version 0.3.0.0",
         "targetAbi": "12.4.0.0",
